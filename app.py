@@ -30,11 +30,11 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ==========================================
-# 2. MOCK DATA GENERATION PIPELINES
+# 2. DATA GENERATION PIPELINES (FIXED)
 # ==========================================
 @st.cache_data
 def load_gold_data(days=60):
-    """Generates realistic XAU/USD price action with OHLCV data around current levels ($4,500-$4,600)."""
+    """Generates realistic XAU/USD price action with OHLCV data."""
     np.random.seed(42)
     dates = pd.date_range(end=datetime.now(), periods=days*24, freq='h')
     
@@ -48,7 +48,9 @@ def load_gold_data(days=60):
     df['high'] = df[['open', 'close']].max(axis=1) + np.abs(np.random.normal(1.5, 1.0, len(df)))
     df['low'] = df[['open', 'close']].min(axis=1) - np.abs(np.random.normal(1.5, 1.0, len(df)))
     df['volume'] = np.random.randint(1500, 8000, len(df))
-    df.fillna(method='bfill', inplace=True)
+    
+    # FIXED: Replaced df.fillna(method='bfill') with df.bfill()
+    df.bfill(inplace=True)
     return df
 
 @st.cache_data
@@ -75,7 +77,6 @@ def calculate_bias(cot_df, yield_trend, news_sentiment):
     prev_cot_net = cot_df['Net Positioning'].iloc[-2]
     cot_change = (latest_cot_net - prev_cot_net) / prev_cot_net
 
-    # Simple scoring framework (-100 to +100)
     score = 0
     score += 40 if cot_change > 0 else -40
     score += -30 if yield_trend == "Rising" else 30
@@ -176,7 +177,6 @@ chart_tab, cot_tab, news_tab = st.tabs(["📊 Technical Confluence & Levels", "�
 with chart_tab:
     col_chart, col_levels = st.columns([3, 1])
 
-    # Dynamic Level Calculations
     recent_high = df['high'].tail(48).max()
     recent_low = df['low'].tail(48).min()
     goldbach_50 = (recent_high + recent_low) / 2
@@ -185,7 +185,6 @@ with chart_tab:
     with col_chart:
         fig = go.Figure()
 
-        # Candlestick chart
         fig.add_trace(go.Candlestick(
             x=df['timestamp'].tail(72),
             open=df['open'].tail(72),
@@ -195,7 +194,6 @@ with chart_tab:
             name="XAU/USD H1"
         ))
 
-        # Add Goldbach Level / 50% Equilibrium Line
         fig.add_hline(
             y=goldbach_50, 
             line_dash="dash", 
@@ -204,7 +202,6 @@ with chart_tab:
             annotation_position="bottom right"
         )
 
-        # Highlight Demand / Bullish Order Block Zone
         fig.add_hrect(
             y0=recent_low, 
             y1=order_block_buy, 
@@ -255,7 +252,7 @@ with chart_tab:
 
 with cot_tab:
     st.subheader("Smart Money Positioning (CFTC Commitments of Traders)")
-    st.caption("Tracking Large Speculators (Hedge Funds) vs. Commercial Hedgers in Gold Futures.")
+    st.caption("Tracking Large Speculators vs. Commercial Hedgers in Gold Futures.")
     
     cot_fig = go.Figure()
     cot_fig.add_trace(go.Bar(
@@ -290,12 +287,12 @@ with news_tab:
     
     st.markdown("""
     * **Fed Policy Expectations:** CME FedWatch Tool reflects a **68% probability** of rate cuts in upcoming meetings, suppressing US Real Yields and providing structural support for non-yielding assets like XAU/USD.
-    * **Institutional Reserves:** Central Bank net gold purchases remained strong through Q2 2026 (~289 tonnes), offsetting ETF liquidations and establishing long-term macro demand floors.
+    * **Institutional Reserves:** Central Bank net gold purchases remained strong, offsetting ETF liquidations and establishing long-term macro demand floors.
     * **Treasury Yield Dynamics:** 10-Year real yields are facing overhead resistance near key multi-month highs; a breakdown in yields will likely accelerate momentum toward major resistance zones.
     """)
 
 # ==========================================
-# 7. FOOTER / STATUS BAR
+# 7. FOOTER
 # ==========================================
 st.divider()
 st.caption("🤖 MRKT Edge AI Gold Dashboard • Built for private quantitative execution • Data updates every hour")
